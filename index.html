@@ -324,7 +324,25 @@
             font-size: 1.2em;
         }
         
-        .checkbox-input {
+        .repeat-options {
+            display: none;
+            margin-top: 15px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+        }
+        
+        .repeat-options.show {
+            display: block;
+        }
+        
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .checkbox-group input[type="checkbox"] {
             width: 20px;
             height: 20px;
             cursor: pointer;
@@ -399,6 +417,28 @@
                     <option value="30">30分前</option>
                     <option value="60">1時間前</option>
                 </select>
+            </div>
+            
+            <div class="form-group">
+                <div class="checkbox-group">
+                    <input type="checkbox" id="lessonRepeat" onchange="toggleRepeatOptions()">
+                    <label for="lessonRepeat" style="margin: 0;">繰り返し授業</label>
+                </div>
+            </div>
+            
+            <div class="repeat-options" id="repeatOptions">
+                <div class="form-group">
+                    <label>繰り返し設定</label>
+                    <select id="repeatType">
+                        <option value="weekly">毎週同じ曜日</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label>繰り返し回数</label>
+                    <input type="number" id="repeatCount" value="10" min="1" max="52">
+                    <small style="color: #666; display: block; margin-top: 5px;">何回分の授業を作成しますか？</small>
+                </div>
             </div>
             
             <div class="modal-buttons">
@@ -570,7 +610,7 @@
                             ${lesson.homework.map((hw, idx) => `
                                 <div class="homework-item ${hw.done ? 'done' : ''}">
                                     <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
-                                        <input type="checkbox" class="checkbox-input" ${hw.done ? 'checked' : ''} 
+                                        <input type="checkbox" style="width: 20px; height: 20px; cursor: pointer;" ${hw.done ? 'checked' : ''} 
                                                onchange="toggleHomework(${lesson.id}, ${idx})">
                                         <span>${hw.content}</span>
                                     </label>
@@ -681,7 +721,19 @@
             document.getElementById('lessonDateTime').value = '';
             document.getElementById('lessonDuration').value = '60';
             document.getElementById('lessonLocation').value = '';
+            document.getElementById('lessonRepeat').checked = false;
+            document.getElementById('repeatOptions').classList.remove('show');
             document.getElementById('lessonSubject').focus();
+        }
+
+        function toggleRepeatOptions() {
+            const checkbox = document.getElementById('lessonRepeat');
+            const options = document.getElementById('repeatOptions');
+            if (checkbox.checked) {
+                options.classList.add('show');
+            } else {
+                options.classList.remove('show');
+            }
         }
 
         function closeModal(id) {
@@ -695,30 +747,45 @@
             const duration = parseInt(document.getElementById('lessonDuration').value);
             const location = document.getElementById('lessonLocation').value.trim();
             const notification = parseInt(document.getElementById('lessonNotification').value);
+            const isRepeat = document.getElementById('lessonRepeat').checked;
+            const repeatCount = isRepeat ? parseInt(document.getElementById('repeatCount').value) : 1;
 
             if (!subject || !teacher || !datetime) {
                 alert('教科、先生名、日時を入力してください');
                 return;
             }
 
-            const lesson = {
-                id: Date.now(),
-                subject,
-                teacher,
-                datetime,
-                duration,
-                location,
-                notification,
-                homework: [],
-                memo: ''
-            };
+            const baseDate = new Date(datetime);
+            
+            // 繰り返しの場合は複数の授業を作成
+            for (let i = 0; i < repeatCount; i++) {
+                const lessonDate = new Date(baseDate);
+                lessonDate.setDate(lessonDate.getDate() + (i * 7)); // 毎週（7日ごと）
 
-            lessons.push(lesson);
+                const lesson = {
+                    id: Date.now() + i,
+                    subject,
+                    teacher,
+                    datetime: lessonDate.toISOString().slice(0, 16),
+                    duration,
+                    location,
+                    notification,
+                    homework: [],
+                    memo: ''
+                };
+
+                lessons.push(lesson);
+
+                if (notification > 0) {
+                    sendNotificationToApp(lesson);
+                }
+            }
+
             saveData();
             closeModal('addLessonModal');
-
-            if (notification > 0) {
-                sendNotificationToApp(lesson);
+            
+            if (isRepeat) {
+                alert(`${repeatCount}回分の授業を追加しました！`);
             }
         }
 
